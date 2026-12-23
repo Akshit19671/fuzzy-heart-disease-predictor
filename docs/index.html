@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fuzzy Logic Heart Disease Predictor — Mamdani vs Sugeno</title>
+    <style>
+      :root { --bg:#0d0712; --card:#170d20; --border:rgba(255,79,163,0.28); --accent:#ff4fa3; --cyan:#39d5ff; --text:#f8fafc; --muted:#94a3b8; }
+      * { box-sizing:border-box; margin:0; padding:0; }
+      body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding:28px; }
+      .wrap { max-width:900px; margin:0 auto; }
+      h1 { font-size:2rem; margin-bottom:8px; }
+      .sub { color:var(--muted); margin-bottom:24px; }
+      .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+      .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:22px; }
+      label { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; font-size:0.9rem; color:var(--muted); }
+      input[type="range"] { width:100%; accent-color:var(--accent); }
+      .score-box { padding:16px; border-radius:12px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); margin-bottom:12px; }
+      .score-val { font-size:2rem; font-weight:700; }
+      a { color:var(--cyan); }
+      @media (max-width:740px) { .grid { grid-template-columns:1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Fuzzy Logic Heart Disease Predictor</h1>
+      <p class="sub">Live interactive comparison of <strong>Mamdani</strong> and <strong>Sugeno</strong> fuzzy inference on UCI Heart Disease features. <a href="https://github.com/Akshit19671/fuzzy-heart-disease-predictor" target="_blank">View Python &amp; Jupyter Source &rarr;</a></p>
+
+      <div class="grid">
+        <div class="card">
+          <h2 style="margin-bottom:14px;font-size:1.15rem;">Clinical Inputs</h2>
+          <label>Age: <strong id="v-age">52</strong> yrs <input id="age" type="range" min="25" max="80" value="52" /></label>
+          <label>Cholesterol: <strong id="v-chol">245</strong> mg/dL <input id="chol" type="range" min="130" max="380" value="245" /></label>
+          <label>Resting BP: <strong id="v-bp">142</strong> mmHg <input id="bp" type="range" min="95" max="195" value="142" /></label>
+          <label>Max Heart Rate: <strong id="v-hr">138</strong> bpm <input id="hr" type="range" min="70" max="200" value="138" /></label>
+        </div>
+        <div class="card">
+          <h2 style="margin-bottom:14px;font-size:1.15rem;">Fuzzy Inference Output</h2>
+          <div class="score-box">
+            <div style="color:var(--accent);font-size:0.82rem;font-weight:700;">MAMDANI INFERENCE (CENTROID)</div>
+            <div id="out-mamdani" class="score-val">--%</div>
+          </div>
+          <div class="score-box">
+            <div style="color:var(--cyan);font-size:0.82rem;font-weight:700;">SUGENO INFERENCE (WEIGHTED AVG)</div>
+            <div id="out-sugeno" class="score-val">--%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      function tri(x, a, b, c) {
+        if (x <= a || x >= c) return 0;
+        if (x === b) return 1;
+        return x < b ? (x - a) / (b - a) : (c - x) / (c - b);
+      }
+      function update() {
+        const age = +document.getElementById('age').value;
+        const chol = +document.getElementById('chol').value;
+        const bp = +document.getElementById('bp').value;
+        const hr = +document.getElementById('hr').value;
+        document.getElementById('v-age').textContent = age;
+        document.getElementById('v-chol').textContent = chol;
+        document.getElementById('v-bp').textContent = bp;
+        document.getElementById('v-hr').textContent = hr;
+
+        const f = {
+          age_high: tri(age, 45, 65, 85),
+          age_mid: tri(age, 30, 48, 65),
+          chol_high: tri(chol, 210, 280, 400),
+          chol_normal: tri(chol, 120, 185, 240),
+          bp_high: tri(bp, 130, 160, 200),
+          hr_low: tri(hr, 60, 100, 145),
+        };
+        const rLow = Math.min(f.chol_normal, 1 - f.bp_high);
+        const rMed = Math.max(Math.min(f.age_mid, f.chol_high), Math.min(f.bp_high, f.age_mid));
+        const rHigh = Math.max(Math.min(f.age_high, f.chol_high), Math.min(f.bp_high, f.hr_low));
+
+        let num = 0, den = 0;
+        for (let r = 0; r <= 100; r += 2) {
+          const mu = Math.max(Math.min(rLow, tri(r, 0, 20, 45)), Math.min(rMed, tri(r, 30, 50, 75)), Math.min(rHigh, tri(r, 60, 85, 100)));
+          num += r * mu; den += mu;
+        }
+        const mamdani = den ? (num / den).toFixed(2) : '0.00';
+        const wTot = rLow + rMed + rHigh;
+        const z1 = 20, z2 = 0.35 * age + 0.12 * chol, z3 = 0.45 * bp + 0.25 * age - 0.15 * hr + 12;
+        const sugeno = wTot ? Math.max(0, Math.min(100, (rLow * z1 + rMed * z2 + rHigh * z3) / wTot)).toFixed(2) : '0.00';
+
+        document.getElementById('out-mamdani').textContent = `${mamdani}%`;
+        document.getElementById('out-sugeno').textContent = `${sugeno}%`;
+      }
+      document.querySelectorAll('input[type="range"]').forEach((el) => el.addEventListener('input', update));
+      update();
+    </script>
+  </body>
+</html>

@@ -2,6 +2,7 @@
 
 A fuzzy inference system in Python modeling heart disease risk using **UCI Heart Disease** clinical features (age, cholesterol, blood pressure, and max heart rate), implementing and comparing **Mamdani** and **Sugeno** inference approaches.
 
+**Live Website:** [https://akshit19671.github.io/fuzzy-heart-disease-predictor/](https://akshit19671.github.io/fuzzy-heart-disease-predictor/)  
 **Portfolio:** [https://akshit19671.github.io/portfolio/](https://akshit19671.github.io/portfolio/)  
 **Repository:** [https://github.com/Akshit19671/fuzzy-heart-disease-predictor](https://github.com/Akshit19671/fuzzy-heart-disease-predictor)
 
