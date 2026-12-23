@@ -184,7 +184,15 @@
               <div class="svg-box" id="defuzz-plot"></div>
             </article>
             <article class="card">
-              <h2>Cholesterol Membership Sets (&mu;)</h2>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+                <h2 style="margin:0;">Membership Sets (&mu;)</h2>
+                <select id="mf-feature" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:0.78rem;">
+                  <option value="chol">Cholesterol</option>
+                  <option value="age">Age</option>
+                  <option value="bp">Resting BP</option>
+                  <option value="hr">Max HR</option>
+                </select>
+              </div>
               <div class="svg-box" id="mf-plot"></div>
             </article>
           </div>
@@ -204,8 +212,14 @@
 
       <!-- Batch Cohort Evaluation -->
       <article class="card">
-        <h2>UCI Sample Cohort Evaluation (Mamdani vs. Sugeno)</h2>
-        <p class="muted" style="margin-bottom:14px;">Click any patient row to load their clinical parameters into the live workbench above.</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h2 style="margin:0;">UCI Sample Cohort Evaluation (Mamdani vs. Sugeno)</h2>
+            <p class="muted">Mean Absolute Difference (MAD): <strong class="mono" style="color:var(--cyan);" id="cohort-mad">—</strong> &bull; Click any patient row to load.</p>
+          </div>
+          <button class="preset-btn" id="export-report-btn">Export Report JSON</button>
+        </div>
+        <div class="svg-box" id="cohort-chart" style="margin-bottom:16px;"></div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Patient</th><th>Age</th><th>Chol</th><th>BP</th><th>Max HR</th><th>Mamdani</th><th>Sugeno</th><th>&Delta; Diff</th></tr></thead>
@@ -320,19 +334,22 @@
         `;
       }
 
-      function drawMF(chol) {
+      function drawMF(feat, vals) {
         const W = 380, H = 160, p = 24;
-        const xOf = (v) => p + ((v - 110) / 310) * (W - p * 2);
+        const cfg = {
+          chol: { min: 110, max: 420, val: vals.chol, unit: 'mg/dL', sets: [{ name: 'Normal', a: 110, b: 175, c: 235, col: '#34d399', fill: 'rgba(52,211,153,0.16)' }, { name: 'High', a: 210, b: 285, c: 420, col: '#ff4fa3', fill: 'rgba(255,79,163,0.16)' }] },
+          age: { min: 20, max: 88, val: vals.age, unit: 'yrs', sets: [{ name: 'Young', a: 20, b: 30, c: 48, col: '#34d399', fill: 'rgba(52,211,153,0.16)' }, { name: 'Mid', a: 34, b: 50, c: 66, col: '#39d5ff', fill: 'rgba(57,213,255,0.16)' }, { name: 'High', a: 50, b: 68, c: 88, col: '#ff4fa3', fill: 'rgba(255,79,163,0.16)' }] },
+          bp: { min: 85, max: 210, val: vals.bp, unit: 'mmHg', sets: [{ name: 'Normal', a: 85, b: 115, c: 140, col: '#34d399', fill: 'rgba(52,211,153,0.16)' }, { name: 'High', a: 130, b: 162, c: 210, col: '#ff4fa3', fill: 'rgba(255,79,163,0.16)' }] },
+          hr: { min: 55, max: 205, val: vals.hr, unit: 'bpm', sets: [{ name: 'Low HR', a: 55, b: 95, c: 145, col: '#ff4fa3', fill: 'rgba(255,79,163,0.16)' }, { name: 'Healthy HR', a: 120, b: 170, c: 205, col: '#34d399', fill: 'rgba(52,211,153,0.16)' }] },
+        }[feat];
+        const xOf = (v) => p + ((v - cfg.min) / (cfg.max - cfg.min)) * (W - p * 2);
         const yOf = (mu) => H - p - mu * (H - p * 2);
-        const mx = xOf(Math.max(110, Math.min(420, chol)));
+        const mx = xOf(Math.max(cfg.min, Math.min(cfg.max, cfg.val)));
         document.getElementById('mf-plot').innerHTML = `
           <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;">
-            <polyline points="${xOf(110)},${yOf(0)} ${xOf(175)},${yOf(1)} ${xOf(235)},${yOf(0)}" fill="rgba(52,211,153,0.16)" stroke="#34d399" stroke-width="2"/>
-            <polyline points="${xOf(210)},${yOf(0)} ${xOf(285)},${yOf(1)} ${xOf(420)},${yOf(0)}" fill="rgba(255,79,163,0.16)" stroke="#ff4fa3" stroke-width="2"/>
+            ${cfg.sets.map((s) => `<polyline points="${xOf(s.a)},${yOf(0)} ${xOf(s.b)},${yOf(1)} ${xOf(s.c)},${yOf(0)}" fill="${s.fill}" stroke="${s.col}" stroke-width="2"/><text x="${xOf(s.b)}" y="${H - 6}" text-anchor="middle" fill="${s.col}" font-size="9">${s.name}</text>`).join('')}
             <line x1="${mx}" y1="${p}" x2="${mx}" y2="${H - p}" stroke="#fbbf24" stroke-width="2"/>
-            <text x="${mx}" y="14" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="JetBrains Mono">${chol} mg/dL</text>
-            <text x="${xOf(175)}" y="${H - 6}" text-anchor="middle" fill="#34d399" font-size="9">Normal</text>
-            <text x="${xOf(300)}" y="${H - 6}" text-anchor="middle" fill="#ff4fa3" font-size="9">High</text>
+            <text x="${mx}" y="14" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="JetBrains Mono">${cfg.val} ${cfg.unit}</text>
           </svg>
         `;
       }
@@ -365,7 +382,7 @@
         document.getElementById('out-verdict').textContent = +delta < 8 ? 'Strong consensus between Mamdani & Sugeno.' : 'Noticeable divergence due to non-linear risk weights.';
 
         drawDefuzz(res.curve, res.mamdani);
-        drawMF(chol);
+        drawMF(document.getElementById('mf-feature').value, { age, chol, bp, hr });
 
         document.getElementById('rules-body').innerHTML = res.rules.map((r) => `
           <tr>
@@ -379,14 +396,34 @@
       }
 
       function renderCohort() {
-        document.getElementById('cohort-body').innerHTML = COHORT.map((p, idx) => {
-          const r = evaluate(p.age, p.chol, p.bp, p.hr, p.st, p.angina);
+        const evals = COHORT.map((p) => ({ ...p, r: evaluate(p.age, p.chol, p.bp, p.hr, p.st, p.angina) }));
+        const mad = evals.reduce((a, e) => a + Math.abs(e.r.mamdani - e.r.sugeno), 0) / evals.length;
+        document.getElementById('cohort-mad').textContent = `${mad.toFixed(1)}%`;
+
+        const W = 720, H = 150, pad = 34;
+        const step = (W - pad * 2) / evals.length;
+        document.getElementById('cohort-chart').innerHTML = `
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;">
+            ${evals.map((e, i) => {
+              const x0 = pad + i * step + 14;
+              const mh = (e.r.mamdani / 100) * (H - 42);
+              const sh = (e.r.sugeno / 100) * (H - 42);
+              return `
+                <rect x="${x0}" y="${H - 24 - mh}" width="22" height="${mh}" rx="4" fill="#ff4fa3"/>
+                <rect x="${x0 + 26}" y="${H - 24 - sh}" width="22" height="${sh}" rx="4" fill="#39d5ff"/>
+                <text x="${x0 + 24}" y="${H - 8}" text-anchor="middle" fill="#a19bb3" font-size="10" font-family="JetBrains Mono">${e.name}</text>
+              `;
+            }).join('')}
+          </svg>
+        `;
+
+        document.getElementById('cohort-body').innerHTML = evals.map((e, idx) => {
           return `<tr data-ci="${idx}" style="cursor:pointer;">
-            <td class="mono"><strong>${p.name}</strong></td>
-            <td>${p.age}</td><td>${p.chol}</td><td>${p.bp}</td><td>${p.hr}</td>
-            <td class="mono" style="color:var(--pink);">${r.mamdani.toFixed(1)}%</td>
-            <td class="mono" style="color:var(--cyan);">${r.sugeno.toFixed(1)}%</td>
-            <td class="mono">${Math.abs(r.mamdani - r.sugeno).toFixed(1)}%</td>
+            <td class="mono"><strong>${e.name}</strong></td>
+            <td>${e.age}</td><td>${e.chol}</td><td>${e.bp}</td><td>${e.hr}</td>
+            <td class="mono" style="color:var(--pink);">${e.r.mamdani.toFixed(1)}%</td>
+            <td class="mono" style="color:var(--cyan);">${e.r.sugeno.toFixed(1)}%</td>
+            <td class="mono">${Math.abs(e.r.mamdani - e.r.sugeno).toFixed(1)}%</td>
           </tr>`;
         }).join('');
       }
@@ -402,6 +439,21 @@
       }
 
       document.querySelectorAll('input').forEach((el) => el.addEventListener('input', update));
+      document.getElementById('mf-feature').addEventListener('change', update);
+      document.getElementById('export-report-btn').addEventListener('click', () => {
+        const age = +document.getElementById('age').value;
+        const chol = +document.getElementById('chol').value;
+        const bp = +document.getElementById('bp').value;
+        const hr = +document.getElementById('hr').value;
+        const st = +document.getElementById('st').value;
+        const angina = document.getElementById('angina').checked;
+        const res = evaluate(age, chol, bp, hr, st, angina);
+        const report = { generatedAt: new Date().toISOString(), inputs: { age, chol, bp, hr, st, angina }, mamdaniRiskPct: res.mamdani, sugenoRiskPct: res.sugeno, rules: res.rules };
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+        a.download = 'cardiofuzzy-report.json';
+        a.click();
+      });
       document.querySelectorAll('[data-preset]').forEach((btn) => btn.addEventListener('click', () => {
         document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('active', b === btn));
         applyProfile(PRESETS[btn.dataset.preset]);
