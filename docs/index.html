@@ -3,92 +3,415 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Fuzzy Logic Heart Disease Predictor — Mamdani vs Sugeno</title>
+    <title>CardioFuzzy Lab — Mamdani &amp; Sugeno Inference Workbench</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
     <style>
-      :root { --bg:#0d0712; --card:#170d20; --border:rgba(255,79,163,0.28); --accent:#ff4fa3; --cyan:#39d5ff; --text:#f8fafc; --muted:#94a3b8; }
-      * { box-sizing:border-box; margin:0; padding:0; }
-      body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding:28px; }
-      .wrap { max-width:900px; margin:0 auto; }
-      h1 { font-size:2rem; margin-bottom:8px; }
-      .sub { color:var(--muted); margin-bottom:24px; }
-      .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
-      .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:22px; }
-      label { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; font-size:0.9rem; color:var(--muted); }
-      input[type="range"] { width:100%; accent-color:var(--accent); }
-      .score-box { padding:16px; border-radius:12px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); margin-bottom:12px; }
-      .score-val { font-size:2rem; font-weight:700; }
-      a { color:var(--cyan); }
-      @media (max-width:740px) { .grid { grid-template-columns:1fr; } }
+      :root {
+        --bg: #08050d;
+        --surface: #110b1a;
+        --surface-2: #191026;
+        --border: rgba(255, 79, 163, 0.18);
+        --text: #f8fafc;
+        --muted: #a19bb3;
+        --pink: #ff4fa3;
+        --cyan: #39d5ff;
+        --amber: #fbbf24;
+        --green: #34d399;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: 'Inter', system-ui, sans-serif; background: radial-gradient(circle at 80% 0%, rgba(255,79,163,0.12), transparent 40%), var(--bg); color: var(--text); min-height: 100vh; line-height: 1.5; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+      .topbar {
+        position: sticky; top: 0; z-index: 40;
+        background: rgba(8, 5, 13, 0.86); backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--border);
+      }
+      .top-wrap {
+        max-width: 1240px; margin: 0 auto; padding: 14px 24px;
+        display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.08rem; }
+      .brand-badge { padding: 3px 9px; border-radius: 999px; font-size: 0.7rem; background: rgba(255,79,163,0.16); color: var(--pink); font-family: 'JetBrains Mono', monospace; }
+      .top-links { display: flex; gap: 16px; font-size: 0.84rem; }
+      .top-links a { color: var(--muted); text-decoration: none; font-weight: 500; }
+      .top-links a:hover { color: var(--cyan); }
+
+      .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 20px; }
+      .disclaimer { padding: 10px 16px; border-radius: 10px; background: rgba(251,191,36,0.1); border: 1px solid rgba(251,191,36,0.3); font-size: 0.8rem; color: #fde68a; }
+
+      .presets { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+      .preset-btn {
+        padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+        background: var(--surface); color: var(--text); font-size: 0.82rem; font-weight: 600; cursor: pointer;
+      }
+      .preset-btn:hover, .preset-btn.active { background: var(--pink); border-color: var(--pink); color: #160410; }
+
+      .main-grid { display: grid; grid-template-columns: 380px 1fr; gap: 20px; align-items: start; }
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px; }
+      .card h2 { font-size: 1.04rem; margin-bottom: 14px; }
+      .muted { color: var(--muted); font-size: 0.84rem; }
+
+      .slider-group { margin-bottom: 16px; }
+      .slider-top { display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px; }
+      .slider-top strong { color: var(--text); font-family: 'JetBrains Mono', monospace; }
+      input[type="range"] { width: 100%; accent-color: var(--pink); cursor: pointer; }
+      .toggle-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); font-size: 0.84rem; margin-top: 8px; }
+
+      .gauges-grid { display: grid; grid-template-columns: 1fr 1fr 220px; gap: 16px; margin-bottom: 20px; }
+      .gauge-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 16px; text-align: center; }
+      .gauge-svg { width: 150px; height: 95px; margin: 0 auto; display: block; }
+      .gauge-val { font-size: 1.75rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+      .tier-pill { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+      .t-low { background: rgba(52,211,153,0.16); color: var(--green); }
+      .t-mod { background: rgba(251,191,36,0.16); color: var(--amber); }
+      .t-high { background: rgba(255,79,163,0.2); color: var(--pink); }
+
+      .delta-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+      .delta-big { font-size: 1.65rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; color: var(--cyan); }
+
+      .charts-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .svg-box { background: #07040b; border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+      th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid rgba(255,79,163,0.12); }
+      th { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; }
+      .bar-mini { height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; min-width: 90px; }
+      .bar-mini-fill { height: 100%; background: linear-gradient(90deg, var(--pink), var(--cyan)); }
+
+      @media (max-width: 1000px) {
+        .main-grid { grid-template-columns: 1fr; }
+        .gauges-grid { grid-template-columns: 1fr 1fr; }
+        .delta-card { grid-column: span 2; }
+        .charts-two { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 600px) {
+        .gauges-grid { grid-template-columns: 1fr; }
+        .delta-card { grid-column: span 1; }
+      }
     </style>
   </head>
   <body>
-    <div class="wrap">
-      <h1>Fuzzy Logic Heart Disease Predictor</h1>
-      <p class="sub">Live interactive comparison of <strong>Mamdani</strong> and <strong>Sugeno</strong> fuzzy inference on UCI Heart Disease features. <a href="https://github.com/Akshit19671/fuzzy-heart-disease-predictor" target="_blank">View Python &amp; Jupyter Source &rarr;</a></p>
-
-      <div class="grid">
-        <div class="card">
-          <h2 style="margin-bottom:14px;font-size:1.15rem;">Clinical Inputs</h2>
-          <label>Age: <strong id="v-age">52</strong> yrs <input id="age" type="range" min="25" max="80" value="52" /></label>
-          <label>Cholesterol: <strong id="v-chol">245</strong> mg/dL <input id="chol" type="range" min="130" max="380" value="245" /></label>
-          <label>Resting BP: <strong id="v-bp">142</strong> mmHg <input id="bp" type="range" min="95" max="195" value="142" /></label>
-          <label>Max Heart Rate: <strong id="v-hr">138</strong> bpm <input id="hr" type="range" min="70" max="200" value="138" /></label>
+    <header class="topbar">
+      <div class="top-wrap">
+        <div class="brand">
+          <span>CardioFuzzy Lab</span>
+          <span class="brand-badge">UCI HEART &bull; MAMDANI VS SUGENO</span>
         </div>
-        <div class="card">
-          <h2 style="margin-bottom:14px;font-size:1.15rem;">Fuzzy Inference Output</h2>
-          <div class="score-box">
-            <div style="color:var(--accent);font-size:0.82rem;font-weight:700;">MAMDANI INFERENCE (CENTROID)</div>
-            <div id="out-mamdani" class="score-val">--%</div>
-          </div>
-          <div class="score-box">
-            <div style="color:var(--cyan);font-size:0.82rem;font-weight:700;">SUGENO INFERENCE (WEIGHTED AVG)</div>
-            <div id="out-sugeno" class="score-val">--%</div>
-          </div>
+        <div class="top-links">
+          <a href="https://github.com/Akshit19671/fuzzy-heart-disease-predictor" target="_blank" rel="noreferrer">Python &amp; Jupyter Source &rarr;</a>
+          <a href="https://akshit19671.github.io/portfolio/" target="_blank" rel="noreferrer">Portfolio</a>
         </div>
       </div>
-    </div>
+    </header>
+
+    <main class="wrap">
+      <div class="disclaimer">
+        <strong>Research &amp; Educational Model:</strong> Interactive soft-computing workbench comparing Mamdani and Sugeno fuzzy inference on UCI Heart Disease features. Not intended for clinical diagnosis.
+      </div>
+
+      <div class="presets">
+        <span class="muted" style="margin-right:4px;">Load Patient Profile:</span>
+        <button class="preset-btn" data-preset="healthy">Healthy Young Adult</button>
+        <button class="preset-btn active" data-preset="borderline">Borderline Metabolic</button>
+        <button class="preset-btn" data-preset="highrisk">High-Risk Senior</button>
+        <button class="preset-btn" data-preset="athletic">Athletic Profile</button>
+      </div>
+
+      <section class="main-grid">
+        <!-- Clinical Inputs -->
+        <article class="card">
+          <h2>Patient Clinical Parameters</h2>
+          <div class="slider-group">
+            <div class="slider-top"><span>Age</span><strong id="v-age">52 yrs</strong></div>
+            <input id="age" type="range" min="25" max="80" value="52" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-top"><span>Serum Cholesterol</span><strong id="v-chol">245 mg/dL</strong></div>
+            <input id="chol" type="range" min="130" max="380" value="245" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-top"><span>Resting Blood Pressure</span><strong id="v-bp">142 mmHg</strong></div>
+            <input id="bp" type="range" min="95" max="195" value="142" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-top"><span>Max Heart Rate (Thalach)</span><strong id="v-hr">138 bpm</strong></div>
+            <input id="hr" type="range" min="70" max="200" value="138" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-top"><span>ST Depression (Oldpeak)</span><strong id="v-st">1.4 mm</strong></div>
+            <input id="st" type="range" min="0" max="5" step="0.1" value="1.4" />
+          </div>
+          <label class="toggle-row">
+            <span>Exercise-Induced Angina (exang)</span>
+            <input id="angina" type="checkbox" style="width:18px;height:18px;accent-color:var(--pink);" />
+          </label>
+        </article>
+
+        <!-- Outputs & Plots -->
+        <div style="display:flex;flex-direction:column;gap:20px;">
+          <div class="gauges-grid">
+            <div class="gauge-card">
+              <div class="muted mono" style="font-size:0.74rem;color:var(--pink);">MAMDANI (CENTROID)</div>
+              <svg viewBox="0 0 160 100" class="gauge-svg" id="g-mamdani"></svg>
+              <div class="gauge-val" id="out-mamdani">--%</div>
+              <span class="tier-pill t-mod" id="tier-mamdani">Moderate</span>
+            </div>
+
+            <div class="gauge-card">
+              <div class="muted mono" style="font-size:0.74rem;color:var(--cyan);">SUGENO (WEIGHTED AVG)</div>
+              <svg viewBox="0 0 160 100" class="gauge-svg" id="g-sugeno"></svg>
+              <div class="gauge-val" id="out-sugeno">--%</div>
+              <span class="tier-pill t-mod" id="tier-sugeno">Moderate</span>
+            </div>
+
+            <div class="delta-card">
+              <span class="muted mono" style="font-size:0.72rem;">MODEL DIVERGENCE</span>
+              <div class="delta-big" id="out-delta">0.0%</div>
+              <p class="muted" style="font-size:0.78rem;" id="out-verdict">Comparing centroid aggregation vs linear weighted average.</p>
+            </div>
+          </div>
+
+          <div class="charts-two">
+            <article class="card">
+              <h2>Mamdani Defuzzification Curve</h2>
+              <div class="svg-box" id="defuzz-plot"></div>
+            </article>
+            <article class="card">
+              <h2>Cholesterol Membership Sets (&mu;)</h2>
+              <div class="svg-box" id="mf-plot"></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Active Rules -->
+      <article class="card">
+        <h2>Active Fuzzy Rule Firing Strengths</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Rule</th><th>IF Antecedent</th><th>Consequent</th><th>Firing Weight (&mu;)</th><th>Strength</th></tr></thead>
+            <tbody id="rules-body"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Batch Cohort Evaluation -->
+      <article class="card">
+        <h2>UCI Sample Cohort Evaluation (Mamdani vs. Sugeno)</h2>
+        <p class="muted" style="margin-bottom:14px;">Click any patient row to load their clinical parameters into the live workbench above.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Patient</th><th>Age</th><th>Chol</th><th>BP</th><th>Max HR</th><th>Mamdani</th><th>Sugeno</th><th>&Delta; Diff</th></tr></thead>
+            <tbody id="cohort-body"></tbody>
+          </table>
+        </div>
+      </article>
+    </main>
+
     <script>
-      function tri(x, a, b, c) {
-        if (x <= a || x >= c) return 0;
-        if (x === b) return 1;
-        return x < b ? (x - a) / (b - a) : (c - x) / (c - b);
+      const PRESETS = {
+        healthy: { age: 31, chol: 172, bp: 114, hr: 174, st: 0.2, angina: false },
+        borderline: { age: 52, chol: 245, bp: 142, hr: 138, st: 1.4, angina: false },
+        highrisk: { age: 67, chol: 305, bp: 168, hr: 102, st: 3.4, angina: true },
+        athletic: { age: 27, chol: 158, bp: 108, hr: 186, st: 0.0, angina: false },
+      };
+
+      const COHORT = [
+        { name: 'UCI-01', age: 63, chol: 233, bp: 145, hr: 150, st: 2.3, angina: false },
+        { name: 'UCI-02', age: 37, chol: 250, bp: 130, hr: 187, st: 3.5, angina: false },
+        { name: 'UCI-03', age: 41, chol: 204, bp: 130, hr: 172, st: 1.4, angina: false },
+        { name: 'UCI-04', age: 57, chol: 354, bp: 120, hr: 163, st: 0.6, angina: true },
+        { name: 'UCI-05', age: 67, chol: 286, bp: 160, hr: 108, st: 1.5, angina: true },
+        { name: 'UCI-06', age: 29, chol: 165, bp: 112, hr: 192, st: 0.1, angina: false },
+      ];
+
+      const tri = (x, a, b, c) => (x <= a || x >= c) ? 0 : x === b ? 1 : x < b ? (x - a) / (b - a) : (c - x) / (c - b);
+
+      function evaluate(age, chol, bp, hr, st, angina) {
+        const f = {
+          age_low: tri(age, 20, 30, 48),
+          age_mid: tri(age, 34, 50, 66),
+          age_high: tri(age, 50, 68, 88),
+          chol_norm: tri(chol, 110, 175, 235),
+          chol_high: tri(chol, 210, 285, 420),
+          bp_norm: tri(bp, 85, 115, 140),
+          bp_high: tri(bp, 130, 162, 210),
+          hr_low: tri(hr, 55, 95, 145),
+          st_high: tri(st, 1.0, 2.8, 5.5),
+          ang: angina ? 0.85 : 0.0,
+        };
+
+        const r1 = Math.min(f.chol_norm, f.bp_norm);
+        const r2 = Math.max(Math.min(f.age_mid, f.chol_high), Math.min(f.bp_high, f.age_mid));
+        const r3 = Math.max(Math.min(f.age_high, f.chol_high), Math.min(f.bp_high, f.hr_low));
+        const r4 = Math.max(f.st_high * 0.85, f.ang * 0.9);
+
+        const curve = [];
+        let num = 0, den = 0;
+        for (let r = 0; r <= 100; r += 2) {
+          const muL = Math.min(r1, tri(r, 0, 18, 42));
+          const muM = Math.min(r2, tri(r, 28, 52, 76));
+          const muH = Math.min(Math.max(r3, r4), tri(r, 58, 86, 100));
+          const mu = Math.max(muL, muM, muH);
+          curve.push({ r, mu });
+          num += r * mu;
+          den += mu;
+        }
+        const mamdani = den ? num / den : 0;
+
+        const wTot = r1 + r2 + r3 + r4;
+        const z1 = 16;
+        const z2 = 0.32 * age + 0.12 * chol;
+        const z3 = 0.42 * bp + 0.25 * age - 0.15 * hr + 12;
+        const z4 = 72 + st * 5 + (angina ? 12 : 0);
+        const sugeno = wTot ? Math.max(0, Math.min(100, (r1 * z1 + r2 * z2 + r3 * z3 + r4 * z4) / wTot)) : 0;
+
+        return {
+          mamdani: Number(mamdani.toFixed(1)),
+          sugeno: Number(sugeno.toFixed(1)),
+          curve,
+          f,
+          rules: [
+            { id: 'R1', text: 'Cholesterol Normal AND BP Normal', out: 'Low Risk', w: r1 },
+            { id: 'R2', text: 'Age Mid AND (Chol High OR BP High)', out: 'Moderate Risk', w: r2 },
+            { id: 'R3', text: '(Age High AND Chol High) OR (BP High AND HR Low)', out: 'High Risk', w: r3 },
+            { id: 'R4', text: 'ST Depression High OR Exercise Angina', out: 'Critical Risk', w: r4 },
+          ],
+        };
       }
+
+      function drawGauge(svgId, value, color) {
+        const pct = Math.max(0, Math.min(100, value)) / 100;
+        const len = Math.PI * 60;
+        document.getElementById(svgId).innerHTML = `
+          <path d="M 20 82 A 60 60 0 0 1 140 82" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="14" stroke-linecap="round"/>
+          <path d="M 20 82 A 60 60 0 0 1 140 82" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round"
+            stroke-dasharray="${len}" stroke-dashoffset="${len * (1 - pct)}"/>
+        `;
+      }
+
+      function tierInfo(score) {
+        if (score < 35) return { label: 'Low Risk', cls: 't-low' };
+        if (score < 65) return { label: 'Moderate Risk', cls: 't-mod' };
+        return { label: 'High Risk', cls: 't-high' };
+      }
+
+      function drawDefuzz(curve, centroid) {
+        const W = 380, H = 160, p = 24;
+        const pts = curve.map((c) => `${p + (c.r / 100) * (W - p * 2)},${H - p - c.mu * (H - p * 2)}`).join(' ');
+        const area = `${p},${H - p} ${pts} ${W - p},${H - p}`;
+        const cx = p + (centroid / 100) * (W - p * 2);
+        document.getElementById('defuzz-plot').innerHTML = `
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;">
+            <polygon points="${area}" fill="rgba(255,79,163,0.28)" stroke="#ff4fa3" stroke-width="2" />
+            <line x1="${cx}" y1="${p - 6}" x2="${cx}" y2="${H - p}" stroke="#39d5ff" stroke-width="2" stroke-dasharray="4 3" />
+            <text x="${cx}" y="14" text-anchor="middle" fill="#39d5ff" font-size="10" font-family="JetBrains Mono">${centroid.toFixed(1)}%</text>
+            <text x="${p}" y="${H - 6}" fill="#a19bb3" font-size="9">0</text>
+            <text x="${W / 2}" y="${H - 6}" text-anchor="middle" fill="#a19bb3" font-size="9">Risk Score (%)</text>
+            <text x="${W - p}" y="${H - 6}" text-anchor="end" fill="#a19bb3" font-size="9">100</text>
+          </svg>
+        `;
+      }
+
+      function drawMF(chol) {
+        const W = 380, H = 160, p = 24;
+        const xOf = (v) => p + ((v - 110) / 310) * (W - p * 2);
+        const yOf = (mu) => H - p - mu * (H - p * 2);
+        const mx = xOf(Math.max(110, Math.min(420, chol)));
+        document.getElementById('mf-plot').innerHTML = `
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;">
+            <polyline points="${xOf(110)},${yOf(0)} ${xOf(175)},${yOf(1)} ${xOf(235)},${yOf(0)}" fill="rgba(52,211,153,0.16)" stroke="#34d399" stroke-width="2"/>
+            <polyline points="${xOf(210)},${yOf(0)} ${xOf(285)},${yOf(1)} ${xOf(420)},${yOf(0)}" fill="rgba(255,79,163,0.16)" stroke="#ff4fa3" stroke-width="2"/>
+            <line x1="${mx}" y1="${p}" x2="${mx}" y2="${H - p}" stroke="#fbbf24" stroke-width="2"/>
+            <text x="${mx}" y="14" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="JetBrains Mono">${chol} mg/dL</text>
+            <text x="${xOf(175)}" y="${H - 6}" text-anchor="middle" fill="#34d399" font-size="9">Normal</text>
+            <text x="${xOf(300)}" y="${H - 6}" text-anchor="middle" fill="#ff4fa3" font-size="9">High</text>
+          </svg>
+        `;
+      }
+
       function update() {
         const age = +document.getElementById('age').value;
         const chol = +document.getElementById('chol').value;
         const bp = +document.getElementById('bp').value;
         const hr = +document.getElementById('hr').value;
-        document.getElementById('v-age').textContent = age;
-        document.getElementById('v-chol').textContent = chol;
-        document.getElementById('v-bp').textContent = bp;
-        document.getElementById('v-hr').textContent = hr;
+        const st = +document.getElementById('st').value;
+        const angina = document.getElementById('angina').checked;
 
-        const f = {
-          age_high: tri(age, 45, 65, 85),
-          age_mid: tri(age, 30, 48, 65),
-          chol_high: tri(chol, 210, 280, 400),
-          chol_normal: tri(chol, 120, 185, 240),
-          bp_high: tri(bp, 130, 160, 200),
-          hr_low: tri(hr, 60, 100, 145),
-        };
-        const rLow = Math.min(f.chol_normal, 1 - f.bp_high);
-        const rMed = Math.max(Math.min(f.age_mid, f.chol_high), Math.min(f.bp_high, f.age_mid));
-        const rHigh = Math.max(Math.min(f.age_high, f.chol_high), Math.min(f.bp_high, f.hr_low));
+        document.getElementById('v-age').textContent = `${age} yrs`;
+        document.getElementById('v-chol').textContent = `${chol} mg/dL`;
+        document.getElementById('v-bp').textContent = `${bp} mmHg`;
+        document.getElementById('v-hr').textContent = `${hr} bpm`;
+        document.getElementById('v-st').textContent = `${st.toFixed(1)} mm`;
 
-        let num = 0, den = 0;
-        for (let r = 0; r <= 100; r += 2) {
-          const mu = Math.max(Math.min(rLow, tri(r, 0, 20, 45)), Math.min(rMed, tri(r, 30, 50, 75)), Math.min(rHigh, tri(r, 60, 85, 100)));
-          num += r * mu; den += mu;
-        }
-        const mamdani = den ? (num / den).toFixed(2) : '0.00';
-        const wTot = rLow + rMed + rHigh;
-        const z1 = 20, z2 = 0.35 * age + 0.12 * chol, z3 = 0.45 * bp + 0.25 * age - 0.15 * hr + 12;
-        const sugeno = wTot ? Math.max(0, Math.min(100, (rLow * z1 + rMed * z2 + rHigh * z3) / wTot)).toFixed(2) : '0.00';
+        const res = evaluate(age, chol, bp, hr, st, angina);
+        drawGauge('g-mamdani', res.mamdani, '#ff4fa3');
+        drawGauge('g-sugeno', res.sugeno, '#39d5ff');
+        document.getElementById('out-mamdani').textContent = `${res.mamdani.toFixed(1)}%`;
+        document.getElementById('out-sugeno').textContent = `${res.sugeno.toFixed(1)}%`;
+        const tm = tierInfo(res.mamdani);
+        const ts = tierInfo(res.sugeno);
+        const em = document.getElementById('tier-mamdani'); em.textContent = tm.label; em.className = `tier-pill ${tm.cls}`;
+        const es = document.getElementById('tier-sugeno'); es.textContent = ts.label; es.className = `tier-pill ${ts.cls}`;
+        const delta = Math.abs(res.mamdani - res.sugeno).toFixed(1);
+        document.getElementById('out-delta').textContent = `${delta}%`;
+        document.getElementById('out-verdict').textContent = +delta < 8 ? 'Strong consensus between Mamdani & Sugeno.' : 'Noticeable divergence due to non-linear risk weights.';
 
-        document.getElementById('out-mamdani').textContent = `${mamdani}%`;
-        document.getElementById('out-sugeno').textContent = `${sugeno}%`;
+        drawDefuzz(res.curve, res.mamdani);
+        drawMF(chol);
+
+        document.getElementById('rules-body').innerHTML = res.rules.map((r) => `
+          <tr>
+            <td class="mono"><strong>${r.id}</strong></td>
+            <td>${r.text}</td>
+            <td>${r.out}</td>
+            <td class="mono">${r.w.toFixed(2)}</td>
+            <td><div class="bar-mini"><div class="bar-mini-fill" style="width:${Math.round(r.w * 100)}%"></div></div></td>
+          </tr>
+        `).join('');
       }
-      document.querySelectorAll('input[type="range"]').forEach((el) => el.addEventListener('input', update));
+
+      function renderCohort() {
+        document.getElementById('cohort-body').innerHTML = COHORT.map((p, idx) => {
+          const r = evaluate(p.age, p.chol, p.bp, p.hr, p.st, p.angina);
+          return `<tr data-ci="${idx}" style="cursor:pointer;">
+            <td class="mono"><strong>${p.name}</strong></td>
+            <td>${p.age}</td><td>${p.chol}</td><td>${p.bp}</td><td>${p.hr}</td>
+            <td class="mono" style="color:var(--pink);">${r.mamdani.toFixed(1)}%</td>
+            <td class="mono" style="color:var(--cyan);">${r.sugeno.toFixed(1)}%</td>
+            <td class="mono">${Math.abs(r.mamdani - r.sugeno).toFixed(1)}%</td>
+          </tr>`;
+        }).join('');
+      }
+
+      function applyProfile(p) {
+        document.getElementById('age').value = p.age;
+        document.getElementById('chol').value = p.chol;
+        document.getElementById('bp').value = p.bp;
+        document.getElementById('hr').value = p.hr;
+        document.getElementById('st').value = p.st;
+        document.getElementById('angina').checked = p.angina;
+        update();
+      }
+
+      document.querySelectorAll('input').forEach((el) => el.addEventListener('input', update));
+      document.querySelectorAll('[data-preset]').forEach((btn) => btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('active', b === btn));
+        applyProfile(PRESETS[btn.dataset.preset]);
+      }));
+      document.getElementById('cohort-body').addEventListener('click', (e) => {
+        const row = e.target.closest('tr[data-ci]');
+        if (row) applyProfile(COHORT[+row.dataset.ci]);
+      });
+
+      renderCohort();
       update();
     </script>
   </body>
